@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//ibatis.apache.org//DTD Mapper 3.0//EN"
+        "http://ibatis.apache.org/dtd/ibatis-3-mapper.dtd">
+<mapper namespace="com.atguigu.tingshu.album.mapper.TrackInfoMapper">
+
+    <select id="findUserTrackPage" resultType="com.atguigu.tingshu.vo.album.TrackListVo">
+        select info.album_id, album.album_title, stat.track_id, info.track_title, info.cover_url, info.media_duration, info.`status`,
+        max(if(stat.stat_type = '0701', stat_num, 0)) playStatNum,
+        max(if(stat.stat_type = '0702', stat_num, 0)) collectStatNum,
+        max(if(stat.stat_type = '0703', stat_num, 0)) praiseStatNum,
+        max(if(stat.stat_type = '0704', stat_num, 0)) commentStatNum
+        from track_info info inner join track_stat stat on info.id=stat.track_id inner join album_info album on album.id=info.album_id
+        /*where info.user_id=1 and info.`status`='0501' and info.track_title like '%小说%' and info.is_deleted=0*/
+        <where>
+            <if test="query.userId != null">
+                info.user_id=#{query.userId}
+            </if>
+            <if test="query.status != null and query.status.trim() != ''">
+                and info.`status`=#{query.status}
+            </if>
+            <if test="query.trackTitle != null and query.trackTitle.trim() != ''">
+                and info.track_title like concat('%', #{query.trackTitle}, '%')
+            </if>
+            and info.is_deleted=0
+        </where>
+        group by info.id
+        order by info.id desc
+    </select>
+    <select id="findAlbumTrackPage" resultType="com.atguigu.tingshu.vo.album.AlbumTrackListVo">
+        select stat.track_id, info.track_title, info.media_duration, info.order_num, info.create_time,
+        max(if(stat.stat_type = '0701', stat_num, 0)) playStatNum,
+        max(if(stat.stat_type = '0704', stat_num, 0)) commentStatNum
+        from track_info info inner join track_stat stat on info.id=stat.track_id
+        where info.album_id=#{albumId}
+        group by info.id
+        order by info.order_num asc
+    </select>
+    <select id="getTrackStatVo" resultType="com.atguigu.tingshu.vo.album.TrackStatVo"
+            parameterType="java.lang.Long">
+        select track_id,
+        max(if(stat_type = '0701', stat_num, 0)) playStatNum,
+        max(if(stat_type = '0702', stat_num, 0)) collectStatNum,
+        max(if(stat_type = '0703', stat_num, 0)) praiseStatNum,
+        max(if(stat_type = '0704', stat_num, 0)) commentStatNum
+        from track_stat
+        where track_id=#{trackId}
+        group by track_id
+    </select>
+</mapper>
+
+
+
