@@ -19,6 +19,3 @@
 
 # secrets & local configs
 service/service-album/src/main/resources/application.yaml
-资料/DEFAULT_GROUP/service-album-dev.yaml
-.env
-*.local
