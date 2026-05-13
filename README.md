@@ -1,63 +1,111 @@
 # Audiobook Platform
 
-A Spring Cloud microservices backend for an audiobook listening platform.
+A microservices backend for an audiobook streaming platform, supporting on-demand audio playback, live broadcasts, in-app purchases, and full-text search. Built on Spring Cloud with event-driven communication and horizontally-scalable services.
+
+## Architecture
+
+Ten domain-aligned microservices behind an API gateway, communicating over both synchronous (HTTP/REST) and asynchronous (Kafka) channels. Each service owns its database; cross-service queries go through declarative REST clients with circuit-breaker protection.
+
+```
+                      ┌──────────────┐
+   clients ─────────► │ API Gateway  │  routing · CORS · rate limit
+                      └──────┬───────┘
+                             │
+   ┌─────────────────────────┼─────────────────────────┐
+   │                         │                         │
+┌──▼──┐ ┌──────┐ ┌──────┐ ┌──▼──┐ ┌──────┐ ┌──────┐ ┌──▼──┐
+│User │ │Album │ │Order │ │Pay  │ │Search│ │Live  │ │ ... │
+└──┬──┘ └──┬───┘ └──┬───┘ └──┬──┘ └──┬───┘ └──┬───┘ └─────┘
+   │       │        │        │       │        │
+   └───────┴────────┴────────┴───────┴────────┘
+            Kafka (events) · Redis (cache/locks)
+            MySQL · MongoDB · Elasticsearch · Object Storage
+```
+
+### Services
+
+| Service | Port | Responsibility |
+|---------|------|----------------|
+| `server-gateway`     | 8500 | API gateway, routing, CORS, global rate limiting |
+| `service-album`      | 8501 | Albums, tracks, audio upload pipeline |
+| `service-user`       | 8503 | User profiles, OAuth2 login, listening history |
+| `service-order`      | 8504 | Order lifecycle, inventory, idempotent state machine |
+| `service-account`    | 8505 | User wallet, virtual currency, transactions |
+| `service-payment`    | 8506 | Payment gateway integration, webhook verification |
+| `service-live`       | 8507 | Live streaming (RTMP ingest / HLS playback), WebSocket chat |
+| `service-comment`    | 8508 | Comments and replies (MongoDB) |
+| `service-dispatch`   | 8509 | Distributed scheduled jobs (indexing, expiry sweeps) |
+| `service-search`     | 8502 | Full-text search over albums and tracks |
+| `service-system`     | 8510 | Admin/back-office APIs |
 
 ## Tech Stack
 
-- **Java** 17
-- **Spring Boot** 3.0.5
-- **Spring Cloud** 2022.0.2
-- **Spring Cloud Alibaba** 2022.0.0.0-RC2 (Nacos for config & discovery)
-- **MyBatis-Plus** 3.5.3.1 + **MySQL** 8.0.30
-- **Redisson** 3.20.0 (Redis client)
-- **Kafka** 3.1.0 (Spring Kafka 3.0.4)
-- **MinIO** 8.2.0 (object storage)
-- **Tencent Cloud VOD** 2.1.4 (video on demand)
-- **XXL-Job** 2.4.0 (distributed task scheduling)
-- **WeChat Pay** (wechatpay-java 0.2.9)
-- **Knife4j** 4.1.0 (OpenAPI 3 documentation)
+### Core
+- **Java 17**, **Spring Boot 3.0.5**, **Spring Cloud 2022.0.2**
+- **Spring Cloud Gateway** — API gateway
+- **OpenFeign** — declarative REST clients between services
+- **Service discovery & centralized configuration** (via Nacos)
+- **Circuit breaker, rate limiting, and flow control** (via Sentinel)
+
+### Data
+- **MySQL 8** + **MyBatis-Plus** — relational persistence (per-service databases)
+- **Redis** + **Redisson** — caching, distributed locks, rate limiters
+- **MongoDB** — comments and other semi-structured data
+- **Elasticsearch** — full-text search and ranking
+
+### Async & Scheduling
+- **Apache Kafka** — event-driven communication (order events, search indexing, listening history)
+- **XXL-Job** — distributed task scheduling for batch jobs and timeouts
+
+### Media & Storage
+- **S3-compatible object storage** (MinIO) — audio file storage
+- **Video-on-demand pipeline** — transcoding, signed playback URLs, CDN delivery
+- **Live streaming** — RTMP ingest, HLS playback, real-time chat over WebSocket
+
+### Integrations
+- **OAuth2-based third-party login** — token exchange, signed JWTs
+- **Payment gateway integration** — signed webhook callbacks, idempotency keys, refund flow
+
+### API & Tooling
+- **OpenAPI 3 / Swagger** — interactive API documentation
+- **Jackson** — JSON serialization
+- **HikariCP** — connection pooling
+
+## Key Engineering Features
+
+- **Idempotent payment flow** — webhook signature verification, deduplication via Redis, automatic retries with exponential backoff
+- **Event-driven order pipeline** — order placement, payment confirmation, and inventory adjustments coordinated through Kafka topics
+- **Distributed locks** — Redisson-backed locks guard inventory deduction and seckill flows under concurrent load
+- **Read-through caching** — frequently accessed album/track data cached in Redis with explicit invalidation on writes
+- **Async search indexing** — album mutations publish to Kafka; the search service consumes and indexes into Elasticsearch, decoupling write paths from search availability
+- **Signed playback URLs** — short-lived signed URLs prevent unauthorized audio/video access
 
 ## Project Structure
 
 ```
-tingshu/
-├── common/             # Shared utilities
-│   ├── common-log      # Logging
-│   ├── common-util     # General utilities
-│   ├── kafka-util      # Kafka helpers
-│   ├── service-util    # Service-layer base classes
-│   └── spring-security # Auth utilities
-├── model/              # Shared entity / DTO / VO definitions
-├── server-gateway/     # API gateway
-├── service/            # Business microservices
-│   ├── service-account   # Account management
-│   ├── service-album     # Albums / audiobooks
-│   ├── service-comment   # Comments
-│   ├── service-dispatch  # Job dispatch
-│   ├── service-live      # Live streaming
-│   ├── service-order     # Orders
-│   ├── service-payment   # Payment (WeChat Pay)
-│   ├── service-search    # Search
-│   ├── service-system    # System administration
-│   └── service-user      # Users
-├── service-client/     # Feign clients for inter-service calls
-└── Resource/           # Nacos config templates (DEFAULT_GROUP/*.yaml)
+.
+├── common/             Shared utilities (logging, Kafka helpers, security, etc.)
+├── model/              Cross-service DTOs / VOs / entities
+├── server-gateway/     Spring Cloud Gateway
+├── service/            Business microservices (album, user, order, ...)
+├── service-client/     Feign client interfaces for inter-service calls
+└── Resource/           Nacos config templates (DEFAULT_GROUP/*.yaml)
 ```
 
 ## Prerequisites
-
-Before building, install and start:
 
 - JDK 17
 - Maven 3.6+
 - MySQL 8.x
 - Redis
-- Nacos Server
-- Kafka
-- MinIO
-- (Optional) XXL-Job admin
+- Nacos Server (for service discovery and config)
+- Apache Kafka
+- MongoDB
+- Elasticsearch 7.x+
+- MinIO (or any S3-compatible object store)
+- XXL-Job admin (optional, for scheduled jobs)
 
-You also need to manually install `pinyin4j` to your local Maven repo:
+Install `pinyin4j` into your local Maven repo before building:
 
 ```bash
 mvn install:install-file \
@@ -70,47 +118,28 @@ mvn install:install-file \
 
 ## Configuration
 
-Service configs are loaded from **Nacos**. Templates are in `Resource/DEFAULT_GROUP/`:
+All service configs are loaded from **Nacos** at startup. Templates live under `Resource/DEFAULT_GROUP/` with `<PLACEHOLDER>` tokens — fill them in with your own credentials and import into your Nacos `DEFAULT_GROUP` namespace before starting services.
 
-- `server-gateway-dev.yaml`
-- `service-account-dev.yaml`
-- `service-album-dev-example.yaml` (copy to `service-album-dev.yaml` and fill in secrets)
-- `service-comment-dev.yaml`
-- `service-dispatch-dev.yaml`
-- `service-live-dev.yaml`
-- `service-order-dev.yaml`
-- `service-payment-dev.yaml`
-- `service-search-dev.yaml`
-- `service-system-dev.yaml`
-- `service-user-dev.yaml`
+> **Note:** Do not commit real credentials. The templates intentionally use placeholders for database passwords, third-party API keys, and host names.
 
-Import these into your Nacos `DEFAULT_GROUP` namespace before starting services.
-
-## Build
-
-From the project root:
+## Build & Run
 
 ```bash
+# Build all modules
 mvn clean install -DskipTests
+
+# Start the gateway, then each service
+cd server-gateway && mvn spring-boot:run
+cd service/service-user && mvn spring-boot:run
+# ... etc
 ```
 
-## Run
+Each service is an independent Spring Boot application; run only the services you need for local development.
 
-Start `server-gateway` first, then each service module. Each service module is a Spring Boot application — run its `*Application` main class from your IDE, or:
+## API Documentation
 
-```bash
-cd service/service-user
-mvn spring-boot:run
-```
-
-## API Docs
-
-Once a service is running, Knife4j UI is available at:
+Once a service is running, interactive OpenAPI docs are available at:
 
 ```
-http://<host>:<port>/doc.html
+http://<host>:<service-port>/doc.html
 ```
-
-## License
-
-Internal project.
