@@ -35,7 +35,7 @@ spring:
           max-idle: 5    #最大空闲
           min-idle: 0     #最小空闲
   kafka:
-    bootstrap-servers: 39.98.123.211:9092
+    bootstrap-servers: <KAFKA_HOST>:9092
     producer:
       retries: 3  #设置大于0的值，则客户端会将发送失败的记录重新发送
       acks: 1
@@ -52,9 +52,9 @@ spring:
   datasource:
     type: com.zaxxer.hikari.HikariDataSource
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://139.198.104.58:3306/tingshu_payment?serverTimezone=UTC&characterEncoding=utf8&useUnicode=true&useSSL=true
-    username: root
-    password: shangguigu@QY123
+    url: jdbc:mysql://<DB_HOST>:3306/tingshu_payment?serverTimezone=UTC&characterEncoding=utf8&useUnicode=true&useSSL=true
+    username: <DB_USER>
+    password: <DB_PASSWORD>
     hikari:
       connection-test-query: SELECT 1
       connection-timeout: 60000
@@ -69,14 +69,14 @@ spring:
 wechat:
   v3pay:
     #小程序微信公众平台appId
-    appid: wxcc651fcbab275e33
+    appid: <WECHAT_APP_ID>
     #商户号
-    merchantId: 1631833859
+    merchantId: <WECHAT_MERCHANT_ID>
     #商户API私钥路径
     privateKeyPath: /root/tingshu/apiclient_key.pem
     #商户证书序列号
-    merchantSerialNumber: 4AE80B52EBEAB2B96F68E02510A42801E952E889
+    merchantSerialNumber: <WECHAT_MERCHANT_SERIAL_NUMBER>
     #商户APIV3密钥
-    apiV3key: 84dba6dd51cdaf779e55bcabae564b53
+    apiV3key: <WECHAT_API_V3_KEY>
     #异步回调地址
-    notifyUrl: http://139.198.163.91:8500/api/payment/wxPay/notify
+    notifyUrl: http://<GATEWAY_HOST>:8500/api/payment/wxPay/notify
