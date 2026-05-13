@@ -1,4 +1,4 @@
-# 听书 (Tingshu) — Audiobook Platform
+# Audiobook Platform
 
 A Spring Cloud microservices backend for an audiobook listening platform.
 
